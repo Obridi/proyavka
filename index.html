@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Проявка — маленький принц</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#000;--ink:#e8e2d0;--dim:#8d877a;--line:rgba(232,226,208,.22);--mono:"IBM Plex Mono",ui-monospace,monospace;--serif:"Old Standard TT",Georgia,serif}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg);color:var(--ink);font-family:var(--mono);font-size:13px}
+body{min-height:100vh;overflow-x:clip}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.07;z-index:50;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.wrap{max-width:520px;margin:0 auto;padding:18px 18px calc(30px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center}
+.top{width:100%;display:flex;justify-content:space-between;font-size:10px;letter-spacing:.22em;color:var(--dim);text-transform:uppercase}
+h1{font-family:var(--serif);font-weight:700;font-size:46px;line-height:.95;text-align:center;margin-top:18px}
+h1 i{display:block;font-family:var(--mono);font-style:normal;font-weight:400;font-size:10px;letter-spacing:.24em;color:var(--dim);text-transform:uppercase;margin-bottom:10px}
+.sub{font-family:var(--serif);font-style:italic;font-size:17px;color:var(--dim);margin-top:8px;text-align:center}
+
+/* сцена */
+.stage{width:100%;margin-top:20px;display:flex;flex-direction:column;align-items:center}
+.stage.has-photo{position:sticky;top:0;z-index:10;width:calc(100% + 36px);background:var(--bg);padding:calc(10px + env(safe-area-inset-top,0px)) 18px 10px}
+.stage.has-photo canvas{max-height:36vh;max-height:36svh}
+.empty{position:relative;width:min(74vw,300px);aspect-ratio:1;cursor:pointer;border:0;background:none;color:inherit;font:inherit}
+.ring{position:absolute;inset:0;width:100%;height:100%;animation:spin 50s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ring text{fill:var(--ink);font-family:var(--mono);font-size:8.2px;letter-spacing:3px;text-transform:uppercase}
+.oval{position:absolute;left:16%;top:10%;width:68%;height:80%;border-radius:50%;border:1px solid var(--ink);outline:1px solid var(--line);outline-offset:5px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(ellipse at 50% 40%,#1b1a17,#000 70%);overflow:hidden}
+.oval b{font-family:var(--serif);font-weight:400;font-size:54px;line-height:1}
+.oval span{font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--dim);text-align:center;line-height:1.6}
+.oval img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.2);opacity:.55}
+.empty:active .oval{transform:scale(.98)}
+
+.frame{position:relative;display:none;max-width:100%;transition:padding .25s,background .25s}
+.frame.on{display:block}
+.frame canvas{display:block;max-width:100%;max-height:56vh;width:auto;height:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.frame.f-none{padding:0;background:none;outline:1px solid var(--line);outline-offset:6px}
+.frame.f-neg{background:#0a0908;padding:7% 3.5%}
+.frame.f-neg::before,.frame.f-neg::after{content:attr(data-film);position:absolute;left:4%;right:4%;font-size:9px;letter-spacing:.2em;color:#d39a45;text-transform:uppercase;white-space:nowrap;overflow:hidden}
+.frame.f-neg::before{top:2.2%}
+.frame.f-neg::after{bottom:2.2%;content:"▸ 14   ▸ 14A   ▸ 15   ▸ 15A   ▸ 16"}
+.frame.f-pol{background:#f2efe8;padding:5% 5% 22%}
+.frame.f-pp{background:#ebe6da;padding:11%}
+.frame.f-pp canvas{outline:1px solid rgba(0,0,0,.25);outline-offset:5px}
+.orig-tag{position:absolute;top:10px;left:10px;font-size:9px;letter-spacing:.2em;background:#000;color:var(--ink);padding:4px 7px;border:1px solid var(--ink);display:none;pointer-events:none}
+.frame.showorig .orig-tag{display:block}
+.hint{margin-top:16px;font-size:10px;letter-spacing:.18em;color:var(--dim);text-transform:uppercase;text-align:center;min-height:14px}
+
+/* вкладки */
+.tabs{width:100%;display:grid;grid-template-columns:repeat(3,1fr);margin-top:24px;border:1px solid var(--ink)}
+.tab{background:none;border:0;border-right:1px solid var(--ink);color:var(--ink);font:inherit;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;padding:13px 4px;cursor:pointer}
+.tab:last-child{border-right:0}
+.tab.sel{background:var(--ink);color:#000}
+.gdesc{width:100%;margin-top:16px;text-align:left}
+.gdesc h3{font-family:var(--serif);font-weight:700;font-size:24px;line-height:1.05}
+.gdesc p{font-family:var(--serif);font-style:italic;font-size:15px;color:var(--dim);margin-top:8px;line-height:1.35}
+
+.presets{width:calc(100% + 36px);margin:14px -18px 0;padding:2px 18px 6px;display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.presets::-webkit-scrollbar{display:none}
+.preset-nav{display:none}
+@media (hover:hover) and (pointer:fine){
+  .preset-nav:not([hidden]){display:flex;align-self:flex-end;gap:8px;margin-top:8px}
+  .preset-nav button{min-width:36px;min-height:32px;padding:4px}
+  .presets{scroll-snap-type:none;scrollbar-width:thin;scrollbar-color:var(--line) var(--bg)}
+  .presets::-webkit-scrollbar{display:block;height:6px}
+  .presets::-webkit-scrollbar-thumb{background:var(--line)}
+}
+@media (min-width:900px) and (hover:hover) and (pointer:fine){
+  .wrap{max-width:680px}
+}
+.pc{flex:0 0 108px;scroll-snap-align:start;background:none;border:1px solid var(--line);color:var(--ink);font:inherit;text-align:left;cursor:pointer;padding:0;position:relative}
+.pc.sel{border-color:var(--ink);outline:1px solid var(--ink)}
+.pc .th{width:100%;aspect-ratio:4/5;background:#111;display:block;object-fit:cover}
+.pc canvas.th{width:106px;height:132px}
+.pc .nm{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;padding:7px 7px 2px;line-height:1.3}
+.pc .ds{display:block;font-size:9px;color:var(--dim);padding:0 7px 8px;line-height:1.35}
+.pc .del{position:absolute;top:4px;right:4px;width:22px;height:22px;border:1px solid var(--ink);background:#000;color:var(--ink);font-size:12px;line-height:18px;text-align:center}
+
+.row{width:100%;display:flex;align-items:center;gap:14px;margin-top:18px}
+.lbl{flex:0 0 96px;font-size:11px;letter-spacing:.11em;color:var(--dim);text-transform:uppercase}
+.val{flex:0 0 34px;text-align:right;font-size:10px;color:var(--dim)}
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:32px;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:1px;background:var(--ink)}
+input[type=range]::-moz-range-track{height:1px;background:var(--ink)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#000;border:1px solid var(--ink);margin-top:-7px}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#000;border:1px solid var(--ink)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;flex:1}
+.chip{border:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:10px;letter-spacing:.1em;text-transform:uppercase;padding:7px 9px;cursor:pointer}
+.chip.sel{border-color:var(--ink);background:var(--ink);color:#000}
+
+details.card{width:100%;margin-top:20px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+details.card summary{list-style:none;cursor:pointer;padding:14px 0;font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;display:flex;justify-content:space-between}
+details.card summary::-webkit-details-marker{display:none}
+details.card summary::after{content:"+";font-size:14px}
+details.card[open] summary::after{content:"−"}
+details.card .row{margin-top:6px}
+details.card .inner{padding-bottom:14px}
+.reset{margin-top:12px}
+
+.mine{width:100%;display:none;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.mine.on{display:grid}
+.pname{background:none;border:1px solid var(--line);color:var(--ink);font:inherit;font-size:12px;padding:0 12px;min-width:0;border-radius:0;outline:none}
+.pname:focus{border-color:var(--ink)}
+.pname::placeholder{color:var(--dim)}
+.btns{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:24px}
+.btn{border:1px solid var(--ink);background:none;color:var(--ink);font:inherit;font-size:11px;letter-spacing:.14em;text-transform:uppercase;padding:15px 8px;cursor:pointer}
+.btn.solid{background:var(--ink);color:#000}
+.btn:active{opacity:.7}
+.btn[disabled]{opacity:.35}
+:is(button, a, input, summary):focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.sep{margin-top:30px;font-family:var(--serif);letter-spacing:.6em;color:var(--dim)}
+.foot{margin-top:14px;font-size:10px;letter-spacing:.2em;color:var(--dim);text-transform:uppercase;text-align:center;line-height:1.8}
+.foot a{color:var(--ink)}
+
+/* оверлеи */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:16px;text-align:center}
+.ov.on{display:flex}
+.ov img{max-width:100%;max-height:68vh;border:1px solid var(--line)}
+.ov#result{justify-content:safe center;overflow-y:auto;padding:16px;gap:12px}
+#result img{flex-shrink:0;max-height:54vh;max-height:54dvh;object-fit:contain}
+#result .btns{flex-shrink:0;max-width:420px;margin-top:0}
+.ov .btn[hidden]{display:none}
+.ov p{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);line-height:1.7}
+.spin{width:46px;height:46px;border:1px solid var(--line);border-top-color:var(--ink);border-radius:50%;animation:spin 1s linear infinite}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:var(--ink);color:#000;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;padding:10px 14px;opacity:0;transition:.25s;z-index:70;pointer-events:none;max-width:90vw;text-align:center}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><span>✝ маленький принц</span><span id="meta">кадр не выбран</span></div>
+  <h1><i>маленький принц представляет</i>Проявка</h1>
+  <p class="sub">Фоторедактор с плёночными пресетами</p>
+
+  <div class="stage">
+    <button class="empty" id="empty" type="button" aria-label="Выбрать фото">
+      <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
+        <defs><path id="c" d="M100,100 m-92,0 a92,92 0 1,1 184,0 a92,92 0 1,1 -184,0"/></defs>
+        <text><textPath href="#c" textLength="572" lengthAdjust="spacing">✝ проявка ✝ плёнка ✝ зерно ✝ свет ✝ маленький принц </textPath></text>
+      </svg>
+      <span class="oval" id="ovalBox"><b aria-hidden="true">+</b><span>выбрать<br>фото</span></span>
+    </button>
+    <div class="frame f-none" id="frame" data-film="ПРОЯВКА 400">
+      <canvas id="cv"></canvas>
+      <div class="orig-tag">оригинал</div>
+    </div>
+    <div class="hint" id="hint">jpeg · png · heic · webp</div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab sel" data-tab="photographers">Фотографы</button>
+    <button class="tab" data-tab="films">Плёнка</button>
+    <button class="tab" data-tab="mine">Мой стиль</button>
+  </div>
+  <div class="gdesc" id="gdesc"></div>
+  <div class="preset-nav" id="presetNav" role="group" aria-label="Прокрутка пресетов" hidden>
+    <button class="btn" id="presetsPrev" type="button" aria-label="Предыдущие пресеты" aria-controls="presets">←</button>
+    <button class="btn" id="presetsNext" type="button" aria-label="Следующие пресеты" aria-controls="presets">→</button>
+  </div>
+  <div class="presets" id="presets"></div>
+
+  <div class="row"><label class="lbl" for="strength">сила пресета</label><input type="range" id="strength" min="0" max="1" step="0.01" value="1" aria-valuetext="100%"><span class="val" id="strengthV">100%</span></div>
+
+  <details class="card" id="fine">
+    <summary>тонкая настройка</summary>
+    <div class="inner" id="sliders"></div>
+  </details>
+
+  <div class="row"><span class="lbl">рамка</span>
+    <div class="chips" id="frames">
+      <button class="chip sel" data-f="none">нет</button>
+      <button class="chip" data-f="neg">негатив</button>
+      <button class="chip" data-f="pol">моменталка</button>
+      <button class="chip" data-f="pp">паспарту</button>
+    </div>
+  </div>
+
+  <div class="mine" id="mineTools">
+    <input id="pname" class="pname" maxlength="24" placeholder="название пресета">
+    <button class="btn" id="savePreset">в мои пресеты</button>
+    <button class="btn" id="lutBtn" style="grid-column:1/-1">подключить LUT (.cube)</button>
+  </div>
+
+  <div class="btns">
+    <button class="btn" id="loadBtn">загрузить</button>
+    <button class="btn solid" id="saveBtn" disabled>сохранить</button>
+  </div>
+
+  <div class="sep">✝ ✝ ✝</div>
+  <div class="foot">Фото обрабатываются на устройстве<br><a href="https://t.me/malenkiy_priinc" id="chan">@malenkiy_priinc</a></div>
+</div>
+
+<input type="file" id="file" accept="image/*" hidden>
+<input type="file" id="lutFile" accept=".cube,text/plain" hidden>
+
+<div class="ov" id="busy"><div class="spin"></div><p id="busyTxt">проявляю…</p></div>
+<div class="ov" id="result" role="dialog" aria-modal="true" aria-label="Готовое фото" tabindex="-1">
+  <img id="resImg" alt="Фото после обработки">
+  <p id="resultSize" aria-live="polite"></p>
+  <p id="resultHint">зажми фото, чтобы сохранить в галерею</p>
+  <div class="btns">
+    <button class="btn" id="shareResult" hidden>поделиться</button>
+    <a class="btn" id="dl" download="proyavka.jpg" style="text-decoration:none;display:block">скачать файл</a>
+    <button class="btn solid" id="closeRes">вернуться к редактированию</button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+/* ───────────── Telegram ───────────── */
+const tg = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData !== undefined ? window.Telegram.WebApp : null;
+const inTg = !!(tg && tg.platform && tg.platform !== "unknown");
+if (tg) {
+  try { tg.ready(); tg.expand(); } catch (e) {}
+  try { tg.setHeaderColor("#000000"); tg.setBackgroundColor("#000000"); } catch (e) {}
+  try { if (tg.disableVerticalSwipes) tg.disableVerticalSwipes(); } catch (e) {}
+}
+const haptic = (t) => { try { if (inTg) t === "ok" ? tg.HapticFeedback.notificationOccurred("success") : tg.HapticFeedback.selectionChanged(); } catch (e) {} };
+document.getElementById("chan").addEventListener("click", (e) => {
+  if (inTg) { e.preventDefault(); try { tg.openTelegramLink("https://t.me/malenkiy_priinc"); } catch (_) {} }
+});
+
+/* ───────────── Хранилище (Telegram Cloud → localStorage) ───────────── */
+const store = {
+  cloud: inTg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9"),
+  get(k) {
+    return new Promise((res) => {
+      try { const local = localStorage.getItem(k); if (local !== null) { res(local); return; } } catch (_) {}
+      if (this.cloud) { try { tg.CloudStorage.getItem(k, (err, v) => { if (!err && v) res(v); else { try { res(localStorage.getItem(k)); } catch (_) { res(null); } } }); return; } catch (e) {} }
+      try { res(localStorage.getItem(k)); } catch (e) { res(null); }
+    });
+  },
+  set(k, v) {
+    return new Promise((res) => {
+      try { localStorage.setItem(k,v); res(true); if (this.cloud && v.length <= 4096) { try { tg.CloudStorage.setItem(k,v,()=>{}); } catch (_) {} } return; } catch (_) {}
+      if (this.cloud && v.length <= 4096) { try { tg.CloudStorage.setItem(k, v, (err) => { if (!err) res(true); else { try { localStorage.setItem(k,v); res(true); } catch (_) { res(false); } } }); return; } catch (e) {} }
+      try { localStorage.setItem(k, v); res(true); } catch (e) { res(false); }
+    });
+  }
+};
+
+/* ───────────── Пресеты ───────────── */
+const BASE = {exposure:0,contrast:0,shadows:0,highlights:0,blacks:0,whites:0,fade:0,sat:1,temp:0,tint:0,bw:0,mixer:[.2126,.7152,.0722],
+  sh:[0,0,0],hi:[0,0,0],grain:0,gSize:1,gRough:.5,halation:0,halCol:[1,.32,.12],bloom:0,vignette:0,soft:0};
+const P = (o) => Object.assign(JSON.parse(JSON.stringify(BASE)), o);
+
+const GROUPS = {
+  photographers: {
+    title: "Фотографы",
+    text: "Пресеты по мотивам работ Мориямы, Лейбовиц и Гилдена.",
+    presets: [
+      {id:"mor-dog", name:"Бродячий пёс", ds:"Морияма · жёсткий ч/б, крупное зерно", p:P({bw:1,mixer:[.30,.55,.15],exposure:-.15,contrast:.95,blacks:.14,whites:.06,grain:.85,gSize:1.5,gRough:.9,vignette:.5,soft:.05,bloom:.1})},
+      {id:"mor-abb", name:"Are-bure-boke", ds:"Морияма · смаз и грубое зерно", p:P({bw:1,mixer:[.30,.55,.15],exposure:.1,contrast:.8,blacks:.1,whites:.1,grain:1,gSize:2.2,gRough:1,soft:.45,vignette:.6,bloom:.25})},
+      {id:"mor-night", name:"Синдзюку, ночь", ds:"Морияма · глубокий чёрный, яркие огни", p:P({bw:1,mixer:[.5,.4,.1],exposure:-.35,contrast:1,blacks:.2,whites:.04,grain:.7,gSize:1.3,gRough:.8,bloom:.35,vignette:.55,soft:.1})},
+      {id:"mor-light", name:"Свет и тень", ds:"Морияма · мягкий ч/б, больше полутонов", p:P({bw:1,mixer:[.28,.58,.14],contrast:.55,blacks:.06,fade:.02,grain:.45,gSize:1.1,gRough:.6,vignette:.3})},
+      {id:"leibovitz-portrait", name:"Энни Лейбовиц", ds:"Тёплый портрет, мягкие света", p:P({exposure:.05,contrast:.22,shadows:.12,highlights:-.24,blacks:.025,sat:.88,temp:.19,sh:[-.012,0,.017],hi:[.018,.012,-.009],grain:.14,gSize:.8,vignette:.23})},
+      {id:"gilden-flash", name:"Брюс Гилден", ds:"Резкий ч/б в духе прямой вспышки", p:P({bw:1,mixer:[.36,.51,.13],exposure:.10,contrast:.72,shadows:-.24,highlights:.16,blacks:.055,whites:.025,grain:.27,gSize:1.05,gRough:.72,vignette:.13})}
+    ]
+  },
+  films: {
+    title: "Плёнка",
+    text: "Цветной негатив, слайд и чёрно-белая плёнка.",
+    presets: [
+      {id:"portra", name:"Portra 400", ds:"тёплая кожа, мягкий контраст", p:P({exposure:.1,contrast:-.1,sat:.88,temp:.25,sh:[-.01,.005,.015],hi:[.03,.015,-.01],fade:.03,grain:.22,gSize:.9,halation:.08})},
+      {id:"gold", name:"Gold 200", ds:"Тёплые жёлтые тона", p:P({temp:.45,sat:1.1,contrast:.15,sh:[.02,.01,-.02],hi:[.04,.03,-.03],fade:.02,grain:.3,halation:.1})},
+      {id:"superia", name:"Superia 400", ds:"зелень в тенях, холодок", p:P({temp:-.1,tint:-.2,sat:1.05,contrast:.2,sh:[-.02,.02,0],hi:[0,.01,.02],grain:.35})},
+      {id:"pro400h", name:"Pro 400H", ds:"Пастельные цвета, низкий контраст", p:P({exposure:.25,contrast:-.25,sat:.8,temp:-.05,sh:[-.01,.02,.02],hi:[.01,.02,.02],fade:.05,grain:.2})},
+      {id:"cine", name:"CineStill 800T", ds:"ночь, красные ореолы", p:P({temp:-.45,tint:.05,contrast:.2,blacks:.02,halation:.9,halCol:[1,.18,.08],grain:.4,gSize:1.2,sh:[-.02,0,.03]})},
+      {id:"e100", name:"Ektachrome E100", ds:"Холоднее, насыщеннее, контрастнее", p:P({contrast:.45,sat:1.25,temp:-.15,blacks:.04,sh:[-.01,0,.025],grain:.12,gSize:.7})},
+      {id:"trix", name:"Tri-X 400", ds:"ч/б репортаж", p:P({bw:1,mixer:[.33,.5,.17],contrast:.5,blacks:.05,grain:.55,gSize:1.2,gRough:.7,vignette:.15})},
+      {id:"hp5", name:"HP5 Plus", ds:"ч/б, мягкий и тонкий", p:P({bw:1,mixer:[.28,.56,.16],contrast:.25,fade:.03,grain:.45,gSize:1.1,vignette:.1})},
+      {id:"expired", name:"Просрочка", ds:"выцветшая, с маджентой", p:P({fade:.1,sat:.7,temp:.2,tint:.25,sh:[.03,-.01,.04],hi:[.04,.03,-.04],contrast:-.2,grain:.55,gSize:1.4,vignette:.3})}
+    ]
+  },
+  mine: {
+    title: "Мой стиль",
+    text: "Здесь можно сохранить свою обработку или подключить LUT.",
+    presets: [
+      {id:"prince", name:"Принц", ds:"Тёплый ч/б, приподнятый чёрный", p:P({bw:1,mixer:[.3,.58,.12],contrast:.4,blacks:.03,fade:.06,hi:[.035,.025,0],grain:.5,gSize:1.2,vignette:.35,soft:.06,bloom:.1})}
+    ]
+  }
+};
+let userPresets = [];
+
+const SLIDERS = [
+  ["exposure","экспозиция",-1.5,1.5,.01],["contrast","контраст",-1,1,.01],
+  ["shadows","тени",-1,1,.01],["highlights","света",-1,1,.01],
+  ["blacks","чёрные",0,.3,.005],["whites","белые",0,.3,.005],["fade","выцветание",0,.25,.005],["sat","цвет",0,1.6,.01],
+  ["temp","тепло",-1,1,.01],["tint","маджента",-1,1,.01],["grain","зерно",0,1.2,.01],
+  ["gSize","размер зерна",.5,3,.01],["halation","ореол",0,1.5,.01],["bloom","свечение",0,1,.01],
+  ["soft","мягкость",0,.8,.01],["vignette","виньетка",0,1,.01]
+];
+
+/* ───────────── WebGL ───────────── */
+const cv = document.getElementById("cv");
+const gl = cv.getContext("webgl2", {preserveDrawingBuffer:true, premultipliedAlpha:false, antialias:false});
+
+const VS = `#version 300 es
+in vec2 p; out vec2 uv;
+void main(){ uv = p*.5+.5; gl_Position = vec4(p,0.,1.); }`;
+
+const FS_DOWN = `#version 300 es
+precision highp float;
+in vec2 uv; out vec4 o; uniform sampler2D t; uniform vec2 px;
+vec4 L(vec2 q){ vec3 c = pow(texture(t, vec2(q.x, 1.-q.y)).rgb, vec3(2.2));
+  float y = dot(c, vec3(.2126,.7152,.0722));
+  return vec4(c, clamp((y - .62)*2.6, 0., 1.)); }
+void main(){
+  o = (L(uv+vec2(-px.x,-px.y)) + L(uv+vec2(px.x,-px.y)) + L(uv+vec2(-px.x,px.y)) + L(uv+vec2(px.x,px.y)))*.25;
+}`;
+
+const FS_BLUR = `#version 300 es
+precision highp float;
+in vec2 uv; out vec4 o; uniform sampler2D t; uniform vec2 dir;
+void main(){
+  vec4 s = texture(t,uv)*.2270270270;
+  s += (texture(t,uv+dir*1.3846153846) + texture(t,uv-dir*1.3846153846))*.3162162162;
+  s += (texture(t,uv+dir*3.2307692308) + texture(t,uv-dir*3.2307692308))*.0702702703;
+  o = s;
+}`;
+
+const FS_MAIN = `#version 300 es
+precision highp float;
+precision highp sampler3D;
+in vec2 uv; out vec4 o;
+uniform sampler2D src, blr; uniform sampler3D lut;
+uniform float lutOn, lutMix, lutSize;
+uniform vec2 res; uniform float seed;
+uniform float exposure, contrast, blacks, whites, fade, sat, temp, tint, bw;
+uniform float shadows, highlights;
+uniform vec3 mixer, sh, hi, halCol;
+uniform float grain, gSize, gRough, halation, bloom, vignette, soft, strength, showOrig;
+
+vec3 toLin(vec3 c){ return pow(max(c,0.), vec3(2.2)); }
+vec3 toSrgb(vec3 c){ return pow(max(c,0.), vec3(1./2.2)); }
+float h12(vec2 p){ p += seed; vec3 p3 = fract(vec3(p.xyx)*.1031); p3 += dot(p3, p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
+float vn(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.-2.*f);
+  return mix(mix(h12(i),h12(i+vec2(1,0)),u.x), mix(h12(i+vec2(0,1)),h12(i+vec2(1,1)),u.x), u.y); }
+float gn(vec2 p){ return (vn(p)-.5) + (vn(p*2.07+13.7)-.5)*gRough*.7 + (h12(floor(p*3.1))-.5)*gRough*.35; }
+
+void main(){
+  vec2 su = vec2(uv.x, 1.-uv.y);
+  vec3 orig = texture(src, su).rgb;
+  if(showOrig > .5){ o = vec4(orig,1.); return; }
+  float aspect = res.x/res.y;
+  vec4 bt = texture(blr, uv);
+  vec3 bl = bt.rgb;
+  float hb = bt.a;
+  vec3 lin = toLin(orig);
+  lin = mix(lin, bl, soft);
+  lin += halCol * hb * halation * 1.6;
+  lin += vec3(hb) * bloom * 1.4;
+  lin *= exp2(exposure);
+  lin *= vec3(1.+temp*.12+tint*.04, 1.-tint*.07, 1.-temp*.12+tint*.04);
+  vec3 c = toSrgb(lin);
+  if(lutOn > .5){
+    vec3 cc = clamp(c,0.,1.);
+    vec3 lc = texture(lut, cc*(lutSize-1.)/lutSize + .5/lutSize).rgb;
+    c = mix(c, lc, lutMix);
+  }
+  float l = dot(c, vec3(.2126,.7152,.0722));
+  float lm = dot(c, mixer);
+  c = mix(mix(vec3(l), c, sat), vec3(lm), bw);
+  c = clamp(c, 0., 1.);
+  float tone = dot(c, vec3(.2126,.7152,.0722));
+  float shadowMix = abs(shadows) * (1. - smoothstep(.08, .55, tone)) * .34;
+  float lightMix = abs(highlights) * smoothstep(.45, .94, tone) * .34;
+  c = mix(c, vec3(step(0., shadows)), shadowMix);
+  c = mix(c, vec3(step(0., highlights)), lightMix);
+  vec3 s = 1./(1.+exp(-8.*(c-.5)));
+  s = (s - .0179862)/(.9820138 - .0179862);
+  c = contrast >= 0. ? mix(c, s, contrast) : mix(c, .5+(c-.5)*.55, -contrast);
+  c = clamp((c - blacks)/max(1. - blacks - whites, .05), 0., 1.);
+  l = dot(c, vec3(.2126,.7152,.0722));
+  c += sh*(1.-l)*1.6 + hi*l*1.6;
+  c = fade + c*(1.-fade);
+  vec2 d = (uv-.5)*vec2(aspect,1.);
+  float r = length(d)/(.5*sqrt(aspect*aspect+1.));
+  c *= 1. - vignette*smoothstep(.35, 1.05, r)*.85;
+  if(grain > 0.){
+    vec2 gp = vec2(uv.x*aspect, uv.y) * (1100./gSize);
+    float n = gn(gp);
+    vec3 nc = vec3(n);
+    float colAmt = (1.-bw)*.4;
+    if(colAmt > 0.) nc = mix(nc, vec3(gn(gp+31.7), gn(gp+71.3), gn(gp+113.9)), colAmt);
+    l = dot(clamp(c,0.,1.), vec3(.2126,.7152,.0722));
+    float w = .25 + 3.*l*(1.-l);
+    c += nc * grain * .3 * w;
+  }
+  o = vec4(mix(orig, clamp(c,0.,1.), strength), 1.);
+}`;
+
+let progDown, progBlur, progMain, vao, lutTex = null, lutSize = 2;
+const U = {};
+function sh_(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+function prog(fs) {
+  const p = gl.createProgram();
+  gl.attachShader(p, sh_(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh_(gl.FRAGMENT_SHADER, fs));
+  gl.bindAttribLocation(p, 0, "p"); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  return p;
+}
+function mkTex(w, h, data) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  if (data) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, data);
+  else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  return t;
+}
+function mkFbo(w, h) { const t = mkTex(w, h); const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return {f, t, w, h}; }
+let blurA = null, blurB = null;
+function ensureBlur(w, h) {
+  if (blurA && blurA.w === w && blurA.h === h) return;
+  [blurA, blurB].forEach((b) => { if (b) { gl.deleteTexture(b.t); gl.deleteFramebuffer(b.f); } });
+  blurA = mkFbo(w, h); blurB = mkFbo(w, h);
+}
+function initGL() {
+  if (!gl) return false;
+  progDown = prog(FS_DOWN); progBlur = prog(FS_BLUR); progMain = prog(FS_MAIN);
+  vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const names = ["src","blr","lut","lutOn","lutMix","lutSize","res","seed","exposure","contrast","shadows","highlights","blacks","whites","fade","sat","temp","tint","bw","mixer","sh","hi","halCol","grain","gSize","gRough","halation","bloom","vignette","soft","strength","showOrig"];
+  names.forEach((n) => U[n] = gl.getUniformLocation(progMain, n));
+  // пустой LUT-заглушка
+  lutTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, lutTex);
+  gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0,0,0,255]));
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  return true;
+}
+function draw() { gl.drawArrays(gl.TRIANGLES, 0, 3); }
+
+/* Рендер: srcTex (w×h) → холст */
+function render(srcTex, w, h, p, opt) {
+  // размытие всегда в одном относительном масштабе (длинная сторона 360) — превью и экспорт совпадают
+  const k = 360 / Math.max(w, h), bw = Math.max(8, Math.round(w * k)), bh = Math.max(8, Math.round(h * k));
+  ensureBlur(bw, bh);
+  gl.useProgram(progDown);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, blurA.f); gl.viewport(0, 0, bw, bh);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, srcTex);
+  gl.uniform1i(gl.getUniformLocation(progDown, "t"), 0);
+  gl.uniform2f(gl.getUniformLocation(progDown, "px"), .25 / bw, .25 / bh);
+  draw();
+  gl.useProgram(progBlur);
+  const tl = gl.getUniformLocation(progBlur, "t"), dl = gl.getUniformLocation(progBlur, "dir");
+  gl.uniform1i(tl, 0);
+  [[1,0,1],[0,1,1],[1,0,2.2],[0,1,2.2],[1,0,3.5],[0,1,3.5]].forEach(([x, y, s], i) => {
+    const from = i % 2 ? blurB : blurA, to = i % 2 ? blurA : blurB;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, to.f); gl.viewport(0, 0, bw, bh);
+    gl.bindTexture(gl.TEXTURE_2D, from.t);
+    gl.uniform2f(dl, x * s / bw, y * s / bh); draw();
+  });
+  // финал
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  gl.viewport(0, 0, w, h);
+  gl.useProgram(progMain);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, srcTex); gl.uniform1i(U.src, 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, blurA.t); gl.uniform1i(U.blr, 1);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_3D, lutTex); gl.uniform1i(U.lut, 2);
+  gl.activeTexture(gl.TEXTURE0);
+  const useLut = p.lut && lutLoaded ? 1 : 0;
+  gl.uniform1f(U.lutOn, useLut); gl.uniform1f(U.lutMix, p.lutMix == null ? 1 : p.lutMix); gl.uniform1f(U.lutSize, lutSize);
+  gl.uniform2f(U.res, w, h); gl.uniform1f(U.seed, opt.seed || 0);
+  ["exposure","contrast","shadows","highlights","blacks","whites","fade","sat","temp","tint","bw","grain","gSize","gRough","halation","bloom","vignette","soft"].forEach((n) => gl.uniform1f(U[n], p[n]));
+  ["mixer","sh","hi","halCol"].forEach((n) => gl.uniform3fv(U[n], p[n]));
+  gl.uniform1f(U.strength, opt.strength == null ? 1 : opt.strength);
+  gl.uniform1f(U.showOrig, opt.showOrig ? 1 : 0);
+  draw();
+}
+
+/* ───────────── Состояние ───────────── */
+const S = {tab:"photographers", presetId:"mor-dog", params:null, strength:1, frame:"none", img:null, prevTex:null, thumbTex:null, pw:0, ph:0, tw:0, th:0, seed:Math.random()*100, showOrig:false, name:"photo"};
+let lutLoaded = false;
+const $ = (id) => document.getElementById(id);
+const toast = (t) => { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("on"), 2400); };
+const allPresets = () => [...GROUPS.photographers.presets, ...GROUPS.films.presets, ...GROUPS.mine.presets, ...userPresets];
+const findPreset = (id) => allPresets().find((x) => x.id === id);
+
+function canvasFrom(img, maxSide, cropRatio) {
+  let sw = img.width, sh = img.height, sx = 0, sy = 0;
+  if (cropRatio) { // центрированная обрезка для миниатюр
+    if (sw / sh > cropRatio) { const nw = sh * cropRatio; sx = (sw - nw) / 2; sw = nw; } else { const nh = sw / cropRatio; sy = (sh - nh) / 2; sh = nh; }
+  }
+  const k = Math.min(1, maxSide / Math.max(sw, sh));
+  const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k));
+  const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  return c;
+}
+
+let raf = 0;
+function schedule() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; renderPreview(); }); }
+function updateFrame() {
+  if (!S.pw || !S.ph) return;
+  const f = $("frame"), m = Math.min(cv.clientWidth, cv.clientHeight);
+  const ratios = {none:[0,0,0],neg:[.045,.11,.11],pol:[.06,.06,.26],pp:[.14,.14,.14]};
+  const [x,t,b] = ratios[S.frame];
+  f.style.padding = `${m*t}px ${m*x}px ${m*b}px`;
+}
+window.addEventListener("resize", updateFrame);
+function renderPreview() {
+  if (!S.prevTex) return;
+  render(S.prevTex, S.pw, S.ph, S.params, {strength:S.strength, showOrig:S.showOrig, seed:S.seed});
+  updateFrame();
+}
+
+function renderThumbs() {
+  if (!S.thumbTex) return;
+  document.querySelectorAll(".pc canvas.th").forEach((tc) => {
+    const pr = findPreset(tc.dataset.id); if (!pr) return;
+    render(S.thumbTex, S.tw, S.th, pr.p, {strength:1, seed:S.seed});
+    tc.width = S.tw; tc.height = S.th;
+    tc.getContext("2d").drawImage(cv, 0, 0);
+  });
+  renderPreview();
+}
+
+/* ───────────── UI: вкладки и пресеты ───────────── */
+const presetRail = $("presets");
+const mouseLayout = matchMedia("(hover:hover) and (pointer:fine)");
+function updatePresetNav() {
+  const end = presetRail.scrollWidth - presetRail.clientWidth;
+  $("presetNav").hidden = end <= 1;
+  $("presetsPrev").disabled = presetRail.scrollLeft <= 1;
+  $("presetsNext").disabled = presetRail.scrollLeft >= end - 1;
+}
+presetRail.addEventListener("scroll", updatePresetNav, {passive:true});
+new ResizeObserver(updatePresetNav).observe(presetRail);
+$("presetsPrev").addEventListener("click", () => { presetRail.scrollLeft -= 118; });
+$("presetsNext").addEventListener("click", () => { presetRail.scrollLeft += 118; });
+presetRail.addEventListener("wheel", (e) => {
+  if (!mouseLayout.matches || e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? presetRail.clientWidth : 1;
+  const start = presetRail.scrollLeft;
+  const end = presetRail.scrollWidth - presetRail.clientWidth;
+  if (e.deltaY > 0 ? start < end - 1 : start > 1) presetRail.scrollLeft += e.deltaY * unit;
+  if (presetRail.scrollLeft !== start) e.preventDefault();
+  updatePresetNav();
+}, {passive:false});
+
+function buildPresets() {
+  const g = GROUPS[S.tab];
+  $("gdesc").innerHTML = `<h3>${g.title}</h3><p>${g.text}</p>`;
+  const list = S.tab === "mine" ? [...g.presets, ...userPresets] : g.presets;
+  presetRail.innerHTML = "";
+  list.forEach((pr) => {
+    const b = document.createElement("button"); b.className = "pc" + (pr.id === S.presetId ? " sel" : ""); b.dataset.id = pr.id;
+    b.innerHTML = `<canvas class="th" data-id="${pr.id}" width="4" height="5"></canvas><span class="nm"></span><span class="ds"></span>` + (pr.user ? `<span class="del" title="удалить">×</span>` : "");
+    b.querySelector(".nm").textContent = pr.name; b.querySelector(".ds").textContent = pr.ds || "";
+    b.addEventListener("click", (e) => {
+      if (e.target.classList.contains("del")) { removeUserPreset(pr.id); return; }
+      selectPreset(pr.id); haptic();
+    });
+    presetRail.appendChild(b);
+  });
+  presetRail.scrollLeft = 0;
+  updatePresetNav();
+  $("mineTools").classList.toggle("on", S.tab === "mine");
+  renderThumbs();
+}
+function selectPreset(id) {
+  const pr = findPreset(id); if (!pr) return;
+  S.presetId = id; S.params = JSON.parse(JSON.stringify(pr.p));
+  if (pr.lut) S.params.lut = true;
+  document.querySelectorAll(".pc").forEach((e) => e.classList.toggle("sel", e.dataset.id === id));
+  $("frame").dataset.film = "ПРОЯВКА · " + pr.name.toUpperCase();
+  syncSliders(); schedule();
+}
+document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
+  document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("sel", x === t));
+  S.tab = t.dataset.tab; haptic(); buildPresets();
+  // Switching categories does not change the active edit.
+}));
+
+/* слайдеры */
+const fmt = (v, step) => step < .01 ? v.toFixed(3) : (Math.abs(v) < 10 ? v.toFixed(2) : Math.round(v));
+function buildSliders() {
+  const box = $("sliders");
+  SLIDERS.forEach(([k, label, min, max, step]) => {
+    const r = document.createElement("div"); r.className = "row";
+    r.innerHTML = `<label class="lbl" for="adjust-${k}">${label}</label><input id="adjust-${k}" type="range" min="${min}" max="${max}" step="${step}" data-k="${k}"><span class="val"></span>`;
+    const inp = r.querySelector("input"), val = r.querySelector(".val");
+    inp.addEventListener("input", () => { S.params[k] = parseFloat(inp.value); val.textContent = fmt(S.params[k], step); schedule(); });
+    box.appendChild(r);
+  });
+  const rs = document.createElement("button"); rs.className = "btn reset"; rs.style.width = "100%"; rs.textContent = "вернуть как в пресете";
+  rs.addEventListener("click", () => { selectPreset(S.presetId); haptic(); });
+  box.appendChild(rs);
+}
+function syncSliders() {
+  document.querySelectorAll("#sliders input").forEach((inp) => {
+    const k = inp.dataset.k, def = SLIDERS.find((s) => s[0] === k);
+    inp.value = S.params[k]; inp.nextElementSibling.textContent = fmt(S.params[k], def[4]);
+  });
+}
+$("strength").addEventListener("input", (e) => {
+  S.strength = parseFloat(e.target.value);
+  const percent = Math.round(S.strength * 100) + "%";
+  $("strengthV").textContent = percent;
+  e.target.setAttribute("aria-valuetext", percent);
+  schedule();
+});
+
+/* рамки */
+document.querySelectorAll("#frames .chip").forEach((c) => c.addEventListener("click", () => {
+  document.querySelectorAll("#frames .chip").forEach((x) => x.classList.toggle("sel", x === c));
+  S.frame = c.dataset.f; $("frame").className = "frame" + (S.img ? " on" : "") + " f-" + S.frame; updateFrame(); haptic();
+}));
+
+/* до/после */
+let comparisonPointer = null;
+cv.addEventListener("pointerdown", (e) => {
+  if (!S.prevTex || comparisonPointer !== null || e.button !== 0) return;
+  cv.setPointerCapture(e.pointerId);
+  comparisonPointer = e.pointerId;
+  S.showOrig = true;
+  $("frame").classList.add("showorig");
+  renderPreview();
+});
+function endComparison(e) {
+  if (comparisonPointer === null || (e && e.pointerId !== comparisonPointer)) return;
+  comparisonPointer = null;
+  S.showOrig = false;
+  $("frame").classList.remove("showorig");
+  renderPreview();
+}
+["pointerup", "pointercancel", "lostpointercapture"].forEach((ev) => cv.addEventListener(ev, endComparison));
+window.addEventListener("blur", () => endComparison());
+cv.addEventListener("contextmenu", (e) => e.preventDefault());
+
+/* ───────────── Загрузка фото ───────────── */
+$("loadBtn").addEventListener("click", () => $("file").click());
+$("empty").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try { await loadImage(f); haptic("ok"); }
+  catch (err) { console.error(err); toast("не открылось. если это HEIC — попробуй JPEG"); }
+});
+function decode(file) {
+  return new Promise((res, rej) => {
+    if (window.createImageBitmap) {
+      createImageBitmap(file).then(res).catch(() => viaImg());
+    } else viaImg();
+    function viaImg() {
+      const u = URL.createObjectURL(file), im = new Image();
+      im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = () => { URL.revokeObjectURL(u); rej(new Error("decode")); }; im.src = u;
+    }
+  });
+}
+async function loadImage(file) {
+  const img = await decode(file);
+  if (S.img && S.img.close) S.img.close();
+  S.img = img; S.name = (file.name || "photo").replace(/\.[^.]+$/, "");
+  S.seed = Math.random() * 100;
+  const prev = canvasFrom(img, 1500);
+  if (S.prevTex) gl.deleteTexture(S.prevTex);
+  S.prevTex = mkTex(0, 0, prev); S.pw = prev.width; S.ph = prev.height;
+  const th = canvasFrom(img, 220, 4 / 5);
+  if (S.thumbTex) gl.deleteTexture(S.thumbTex);
+  S.thumbTex = mkTex(0, 0, th); S.tw = th.width; S.th = th.height;
+  $("empty").style.display = "none";
+  $("loadBtn").textContent = "поменять фото";
+  $("frame").parentElement.classList.add("has-photo");
+  $("frame").className = "frame on f-" + S.frame;
+  $("saveBtn").disabled = false;
+  $("meta").textContent = img.width + " × " + img.height;
+  $("hint").textContent = "зажми фото — увидишь оригинал";
+  renderThumbs();
+}
+
+/* ───────────── LUT (.cube) ───────────── */
+$("lutBtn").addEventListener("click", () => $("lutFile").click());
+$("lutFile").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const txt = await f.text(); loadCube(txt);
+    S.params.lut = true; S.params.lutMix = 1; schedule();
+    toast("LUT «" + f.name.replace(/\.cube$/i, "") + "» подключён"); haptic("ok");
+  } catch (err) { console.error(err); toast("не похоже на .cube файл"); }
+});
+function loadCube(txt) {
+  let size = 0; const vals = [];
+  for (const raw of txt.split(/\r?\n/)) {
+    const line = raw.trim(); if (!line || line[0] === "#") continue;
+    if (/^LUT_3D_SIZE/i.test(line)) { size = parseInt(line.split(/\s+/)[1], 10); continue; }
+    if (/^[A-Z_]/i.test(line)) continue;
+    const p = line.split(/\s+/).map(Number); if (p.length >= 3 && p.every((n) => !isNaN(n))) vals.push(p[0], p[1], p[2]);
+  }
+  if (!Number.isInteger(size) || size < 2 || size > Math.min(128, gl.getParameter(gl.MAX_3D_TEXTURE_SIZE)) || vals.length !== size * size * size * 3 || !vals.every(Number.isFinite)) throw new Error("bad cube");
+  const n = size * size * size, data = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    data[i*4] = Math.round(Math.min(1, Math.max(0, vals[i*3])) * 255);
+    data[i*4+1] = Math.round(Math.min(1, Math.max(0, vals[i*3+1])) * 255);
+    data[i*4+2] = Math.round(Math.min(1, Math.max(0, vals[i*3+2])) * 255);
+    data[i*4+3] = 255;
+  }
+  gl.bindTexture(gl.TEXTURE_3D, lutTex);
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  ["TEXTURE_WRAP_S","TEXTURE_WRAP_T","TEXTURE_WRAP_R"].forEach((w) => gl.texParameteri(gl.TEXTURE_3D, gl[w], gl.CLAMP_TO_EDGE));
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, size, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+  lutSize = size; lutLoaded = true;
+}
+
+/* ───────────── Свои пресеты ───────────── */
+async function loadUserPresets() {
+  const raw = await store.get("proyavka_presets");
+  try { userPresets = raw ? JSON.parse(raw) : []; } catch (e) { userPresets = []; }
+  userPresets.forEach((u) => { u.user = true; u.p = P(u.p); });
+}
+async function persistUserPresets() {
+  const slim = userPresets.map((u) => ({id:u.id, name:u.name, ds:u.ds, p:u.p}));
+  const ok = await store.set("proyavka_presets", JSON.stringify(slim));
+  if (!ok) toast("не удалось сохранить");
+  return ok;
+}
+$("savePreset").addEventListener("click", async () => {
+  const name = ($("pname").value || "").trim() || "Мой " + (userPresets.length + 1);
+  const pr = {id:"u" + Date.now(), name:name.slice(0, 24), ds:"мой пресет", p:JSON.parse(JSON.stringify(S.params)), user:true};
+  if (pr.p.lut) { toast("LUT пока нельзя сохранить в пресет"); return; }
+  if (userPresets.length >= 12) { toast("лимит 12 пресетов — удали один"); return; }
+  userPresets.push(pr); if (!await persistUserPresets()) { userPresets.pop(); return; }
+  $("pname").value = ""; $("pname").blur();
+  buildPresets(); selectPreset(pr.id); toast("сохранено: " + pr.name); haptic("ok");
+});
+async function removeUserPreset(id) {
+  userPresets = userPresets.filter((u) => u.id !== id); await persistUserPresets();
+  buildPresets(); if (S.presetId === id) selectPreset("prince"); haptic();
+}
+
+/* ───────────── Экспорт ───────────── */
+const frameInsets = {
+  none: [0, 0, 0, null],
+  neg: [.045, .11, .11, "#0a0908"],
+  pol: [.06, .06, .26, "#f2efe8"],
+  pp: [.14, .14, .14, "#ebe6da"]
+};
+function exportGeometry(w, h) {
+  const [side, top, bottom, bg] = frameInsets[S.frame];
+  const m = Math.min(w, h);
+  const L = Math.round(m * side), T = Math.round(m * top), B = Math.round(m * bottom);
+  return {L, T, B, bg, width: w + 2 * L, height: h + T + B};
+}
+function frameCanvas(src) {
+  const w = src.width, h = src.height, m = Math.min(w, h);
+  const {L, T, B, bg, width, height} = exportGeometry(w, h);
+  if (!bg) return src;
+  const c = document.createElement("canvas"); c.width = width; c.height = height;
+  const x = c.getContext("2d"); x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height);
+  x.drawImage(src, L, T);
+  if (S.frame === "neg") {
+    x.fillStyle = "#d39a45"; x.font = `${Math.round(m * .028)}px "IBM Plex Mono", monospace`; x.textBaseline = "middle";
+    const pr = findPreset(S.presetId);
+    x.fillText(("ПРОЯВКА · " + (pr ? pr.name : "")).toUpperCase(), L, T * .32);
+    x.fillText("▸ 14     ▸ 14A     ▸ 15     ▸ 15A", L, c.height - B * .32);
+    x.fillStyle = "#000"; // перфорация
+    const hw = m * .035, hh = m * .05, gap = m * .07;
+    for (let px = gap / 2; px < c.width; px += gap) {
+      x.fillRect(px, T * .58, hw, hh * .55); x.fillRect(px, c.height - T * .58 - hh * .55, hw, hh * .55);
+    }
+  }
+  if (S.frame === "pp") { x.strokeStyle = "rgba(0,0,0,.28)"; x.lineWidth = Math.max(1, m * .002); x.strokeRect(L - m * .015, T - m * .015, w + m * .03, h + m * .03); }
+  return c;
+}
+function exportSize(img, maxSide, maxPixels) {
+  const {width, height} = img;
+  const frame = exportGeometry(width, height);
+  let scale = Math.min(1, maxSide / Math.max(frame.width, frame.height),
+    Math.sqrt(maxPixels / (frame.width * frame.height)));
+  let w, h, output;
+  do {
+    w = Math.max(1, Math.round(width * scale));
+    h = Math.max(1, Math.round(height * scale));
+    output = exportGeometry(w, h);
+    if (output.width <= maxSide && output.height <= maxSide &&
+        output.width * output.height <= maxPixels) return {w, h};
+    scale *= .999;
+  } while (w > 1 || h > 1);
+  throw new Error("export size");
+}
+async function encodeExport(maxPixels) {
+  const maxSide = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
+    ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
+  const {w, h} = exportSize(S.img, maxSide, maxPixels);
+  let tex, input, framed;
+  try {
+    input = w === S.img.width && h === S.img.height ? S.img : canvasFrom(S.img, Math.max(w, h));
+    tex = mkTex(0, 0, input);
+    if (input !== S.img) { input.width = 1; input.height = 1; input = null; }
+    render(tex, w, h, S.params, {strength:S.strength, seed:S.seed});
+    if (gl.drawingBufferWidth !== w || gl.drawingBufferHeight !== h || gl.getError() !== gl.NO_ERROR)
+      throw new Error("export render");
+    framed = frameCanvas(cv);
+    const width = framed.width, height = framed.height;
+    const blob = await new Promise((resolve) => framed.toBlob(resolve, "image/jpeg", .93));
+    if (!blob || blob.type !== "image/jpeg" || !blob.size) throw new Error("JPEG encoding");
+    return {blob, width, height, reduced: w !== S.img.width || h !== S.img.height};
+  } finally {
+    if (input && input !== S.img) { input.width = 1; input.height = 1; }
+    if (tex) gl.deleteTexture(tex);
+    if (framed && framed !== cv) { framed.width = 1; framed.height = 1; }
+    cv.width = 1; cv.height = 1;
+  }
+}
+let exportFile = null;
+const downloadLink = $("dl");
+if (inTg) downloadLink.remove();
+$("shareResult").addEventListener("click", async () => {
+  if (!exportFile) return;
+  try { await navigator.share({files:[exportFile]}); }
+  catch (err) {
+    if (err.name === "AbortError") return;
+    if (inTg) {
+      $("shareResult").hidden = true;
+      $("resultHint").textContent = "зажми снимок и выбери «сохранить», если доступно.";
+    } else toast("попробуй скачать файл");
+  }
+});
+$("saveBtn").addEventListener("click", async () => {
+  if (!S.img || $("saveBtn").disabled) return;
+  $("saveBtn").disabled = true;
+  $("busy").classList.add("on"); $("busyTxt").textContent = "проявляю…";
+  await new Promise((r) => setTimeout(r, 30));
+  let result;
+  try {
+    const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    for (const limit of appleMobile ? [16e6, 8e6] : [32e6, 16e6, 8e6]) {
+      try { result = await encodeExport(limit); break; }
+      catch (err) { console.error(err); if (gl.isContextLost()) break; }
+    }
+  } finally {
+    try { renderPreview(); }
+    catch (err) { console.error(err); }
+    finally { $("busy").classList.remove("on"); $("saveBtn").disabled = false; }
+  }
+  if (!result) { toast("не получилось сохранить фото"); return; }
+  const {blob, width, height, reduced} = result;
+  const fname = "proyavka_" + S.name + ".jpg";
+  exportFile = new File([blob], fname, {type:"image/jpeg"});
+  $("shareResult").hidden = true;
+  try { $("shareResult").hidden = !(navigator.share && navigator.canShare?.({files:[exportFile]})); }
+  catch (err) { console.error(err); }
+  if (inTg) {
+    $("resultHint").textContent = $("shareResult").hidden
+      ? "зажми снимок и выбери «сохранить», если доступно."
+      : "нажми «поделиться» и выбери «сохранить изображение» или «сохранить в файлы».";
+  }
+  $("resultSize").textContent = `${width} × ${height}${reduced ? " · размер кадра уменьшен" : ""}`;
+  if ($("resImg").src.startsWith("blob:")) URL.revokeObjectURL($("resImg").src);
+  const url = URL.createObjectURL(blob);
+  $("resImg").src = url;
+  if (!inTg) { downloadLink.href = url; downloadLink.download = fname; }
+  $("result").classList.add("on");
+  document.querySelector(".wrap").inert = true;
+  $("result").focus({preventScroll:true});
+  haptic("ok");
+});
+function closeResult() {
+  exportFile = null;
+  $("result").classList.remove("on");
+  document.querySelector(".wrap").inert = false;
+  if ($("resImg").src.startsWith("blob:")) URL.revokeObjectURL($("resImg").src);
+  downloadLink.removeAttribute("href");
+  $("resImg").removeAttribute("src");
+  $("saveBtn").focus({preventScroll:true});
+}
+$("closeRes").addEventListener("click", closeResult);
+$("result").addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { e.preventDefault(); closeResult(); }
+});
+
+/* ───────────── Старт ───────────── */
+(async function start() {
+  let ready = false; try { ready = initGL(); } catch (e) { console.error(e); }
+  if (!ready) {
+    document.querySelector(".stage").innerHTML = '<p class="hint" style="color:var(--ink)">этот браузер не поддерживает WebGL2 — обнови Telegram или открой в Chrome / Safari</p>';
+    return;
+  }
+  await loadUserPresets();
+  buildSliders(); buildPresets(); selectPreset("mor-dog");
+  window.__proyavka = {S, loadImage, render};
+})();
+</script>
+</body>
+</html>
